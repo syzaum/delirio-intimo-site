@@ -190,6 +190,7 @@ footer{border-top:1px solid #f0dedd!important;color:#8b7375!important;background
 .photo .stock-badge{position:absolute;top:12px;left:12px;z-index:2;padding:8px 11px;border-radius:7px;background:#7a2630;color:#fff;font-size:11px;font-weight:900;letter-spacing:.6px;box-shadow:0 2px 10px #0005}
 .stock.ok{color:#247a39!important;font-weight:900!important;font-size:13px!important}
 .stock.out{color:#a34b55!important;font-weight:800!important}
+.price-old{display:inline-block;margin-right:8px;color:#987d80;font-size:.78em;font-weight:500;text-decoration:line-through}.price-promo{display:inline-block;color:#9b2638;font-weight:900}.bf-tag{display:inline-block;margin-left:7px;padding:4px 7px;border-radius:4px;background:#702c35;color:#fff;font-size:9px;font-weight:900;letter-spacing:.6px;vertical-align:middle}.productModalPrice .price-old{font-size:16px}.productModalPrice .price-promo{font-size:27px}.productModalPrice .bf-tag{display:table;margin-top:8px;margin-left:0}.cartItemPrice .price-old{font-size:11px}.cartItemPrice .price-promo{font-size:13px}.bf-banner{margin:18px auto 22px;padding:12px 16px;border-radius:7px;background:#702c35;color:#fff;text-align:center;font-size:12px;font-weight:900;letter-spacing:1px}
 </style>
 </head>
 <body>
@@ -201,6 +202,7 @@ footer{border-top:1px solid #f0dedd!important;color:#8b7375!important;background
 
 <main>
 <section class="catalog-head"><div class="wrap">
+<div class="bf-banner">BLACK FRIDAY · OFERTAS ESPECIAIS ATÉ DOMINGO, 29/11</div>
 <div class="eyebrow">Delírio Íntimo</div>
 <h1>Todos os <em>produtos.</em></h1>
 <p>Explore nosso catálogo, escolha por categoria e consulte disponibilidade diretamente pelo WhatsApp.</p>
@@ -242,6 +244,31 @@ const WHATSAPP = "5513991808683";
 
 function moeda(valor){
   return Number(valor || 0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+}
+/* BLACK FRIDAY — preços promocionais temporários */
+const BLACK_FRIDAY_FIM = new Date("2026-11-30T00:00:00-03:00").getTime();
+const BLACK_FRIDAY = {
+  "conjunto lavinia": { normal: 39.70, promocional: 27.80 },
+  "baby doll realeza": { normal: 62.10, promocional: 43.50 },
+  "corselet juliana": { normal: 64.10, promocional: 44.90 },
+  "conjunto new trio natalia": { normal: 50.00, promocional: 34.90 }
+};
+function normalizarNomePromo(nome){
+  return String(nome || "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().replace(/\s+/g," ").toLowerCase();
+}
+function ofertaBlackFriday(produto){
+  if(Date.now() >= BLACK_FRIDAY_FIM || !produto) return null;
+  return BLACK_FRIDAY[normalizarNomePromo(produto.produto)] || null;
+}
+function precoAtualProduto(produto){
+  const oferta = ofertaBlackFriday(produto);
+  return oferta ? oferta.promocional : Number(produto && produto.precoVenda || 0);
+}
+function htmlPrecoProduto(produto){
+  const oferta = ofertaBlackFriday(produto);
+  return oferta
+    ? '<span class="price-old">'+moeda(oferta.normal)+'</span><span class="price-promo">'+moeda(oferta.promocional)+'</span><span class="bf-tag">BLACK FRIDAY</span>'
+    : moeda(produto && produto.precoVenda);
 }
 function escapar(texto){
   return String(texto ?? "").replace(/[&<>'"]/g,function(c){
@@ -308,7 +335,7 @@ function abrirProduto(id){
   const modal = document.getElementById("productModal");
   const fotoEl = document.getElementById("productModalPhoto");
   document.getElementById("productModalTitle").textContent = produto.produto || "Produto";
-  document.getElementById("productModalPrice").textContent = moeda(produto.precoVenda);
+  document.getElementById("productModalPrice").innerHTML = htmlPrecoProduto(produto);
   const stockEl = document.getElementById("productModalStock");
   stockEl.textContent = disponivel ? "Disponível" : "Esgotado";
   stockEl.className = "productModalStock" + (disponivel ? " ok" : "");
@@ -368,7 +395,7 @@ function renderProdutos(produtos,categoriaSelecionada){
     const status = disponivel ? '<div class="stock ok">Disponível</div>' : '<div class="stock out">Indisponível · sem estoque</div>';
     const label = disponivel ? 'VER DETALHES' : 'VER DETALHES · ESGOTADO';
 
-    return '<article class="product"><div class="photo">'+foto+selo+'</div><div class="info"><div class="name">'+escapar(p.produto)+'</div><div class="cat">'+escapar(categoriaDoProduto(p) || p.categoriaComercial || p.categoria || "Produtos íntimos")+'</div><div class="price">'+moeda(p.precoVenda)+'</div>'+status+'<button class="details" type="button" onclick="abrirProduto(\''+escapar(p.id)+'\')">'+label+'</button></div></article>';
+    return '<article class="product"><div class="photo">'+foto+selo+'</div><div class="info"><div class="name">'+escapar(p.produto)+'</div><div class="cat">'+escapar(categoriaDoProduto(p) || p.categoriaComercial || p.categoria || "Produtos íntimos")+'</div><div class="price">'+htmlPrecoProduto(p)+'</div>'+status+'<button class="details" type="button" onclick="abrirProduto(\''+escapar(p.id)+'\')">'+label+'</button></div></article>';
   }).join("");
 }
 const CATEGORIAS_VITRINE = ["Sex Shop","Cosméticos","Lingeries","Conjuntos","Acessórios","Biquínis","Linha Noite"];
@@ -446,13 +473,37 @@ const CART_KEY="delirio_intimo_carrinho";
 function cartRead(){try{const x=JSON.parse(localStorage.getItem(CART_KEY)||"[]");return Array.isArray(x)?x:[]}catch(e){return[]}}
 function cartWrite(x){localStorage.setItem(CART_KEY,JSON.stringify(x));cartRender()}
 function cartCount(){return cartRead().reduce((s,i)=>s+Number(i.quantidade||0),0)}
-function cartRender(){const c=document.getElementById("cartCount"),h=document.getElementById("headerCartCount"),b=document.getElementById("cartBody"),t=document.getElementById("cartTotal");if(c)c.textContent=cartCount();if(h)h.textContent=cartCount();if(!b||!t)return;const a=cartRead();if(!a.length){b.innerHTML='<div class="cartEmpty">Seu carrinho está vazio.</div>';t.textContent=moeda(0);return}let total=0;b.innerHTML=a.map(i=>{const sub=Number(i.precoVenda||0)*Number(i.quantidade||0);total+=sub;return '<div class="cartItem"><div class="cartItemPhoto">'+(i.fotoUrl?'<img src="'+escapar(i.fotoUrl)+'">':'Foto')+'</div><div><div class="cartItemName">'+escapar(i.produto)+'</div><div class="cartItemPrice">'+moeda(i.precoVenda)+' cada</div><div class="qtyControl"><button onclick="cartQty(\''+escapar(i.id)+'\',-1)">−</button><span>'+i.quantidade+'</span><button onclick="cartQty(\''+escapar(i.id)+'\',1)">+</button></div><button class="cartRemove" onclick="cartRemove(\''+escapar(i.id)+'\')">REMOVER</button></div><div class="cartItemTotal">'+moeda(sub)+'</div></div>'}).join("");t.textContent=moeda(total)}
-function cartAdd(id,q){const p=(window.produtosVitrine||[]).find(x=>String(x.id)===String(id));if(!p||Number(p.estoque||0)<=0)return;const a=cartRead(),old=a.find(x=>String(x.id)===String(id)),n=(old?Number(old.quantidade):0)+Math.max(1,Number(q||1));if(n>Number(p.estoque)){alert("A quantidade disponível para este produto é "+p.estoque+".");return}const item={id:String(p.id),produto:p.produto,precoVenda:Number(p.precoVenda||0),estoque:Number(p.estoque||0),fotoUrl:p.fotoUrl||"",quantidade:n};if(old)Object.assign(old,item);else a.push(item);cartWrite(a);fecharProduto();abrirCarrinho()}
+function cartRender(){
+  const c=document.getElementById("cartCount"),h=document.getElementById("headerCartCount"),b=document.getElementById("cartBody"),t=document.getElementById("cartTotal");
+  if(c)c.textContent=cartCount();if(h)h.textContent=cartCount();if(!b||!t)return;
+  const a=cartRead();if(!a.length){b.innerHTML='<div class="cartEmpty">Seu carrinho está vazio.</div>';t.textContent=moeda(0);return}
+  let total=0;
+  b.innerHTML=a.map(function(i){
+    const produtoAtual=(window.produtosVitrine||[]).find(function(p){return String(p.id)===String(i.id)});
+    const preco=produtoAtual?precoAtualProduto(produtoAtual):Number(i.precoVenda||0);
+    const precoHtml=produtoAtual?htmlPrecoProduto(produtoAtual):moeda(preco);
+    const sub=preco*Number(i.quantidade||0);total+=sub;
+    return '<div class="cartItem"><div class="cartItemPhoto">'+(i.fotoUrl?'<img src="'+escapar(i.fotoUrl)+'">':'Foto')+'</div><div><div class="cartItemName">'+escapar(i.produto)+'</div><div class="cartItemPrice">'+precoHtml+' cada</div><div class="qtyControl"><button onclick="cartQty(\''+escapar(i.id)+'\',-1)">−</button><span>'+i.quantidade+'</span><button onclick="cartQty(\''+escapar(i.id)+'\',1)">+</button></div><button class="cartRemove" onclick="cartRemove(\''+escapar(i.id)+'\')">REMOVER</button></div><div class="cartItemTotal">'+moeda(sub)+'</div></div>';
+  }).join("");
+  t.textContent=moeda(total);
+}
+function cartAdd(id,q){const p=(window.produtosVitrine||[]).find(x=>String(x.id)===String(id));if(!p||Number(p.estoque||0)<=0)return;const a=cartRead(),old=a.find(x=>String(x.id)===String(id)),n=(old?Number(old.quantidade):0)+Math.max(1,Number(q||1));if(n>Number(p.estoque)){alert("A quantidade disponível para este produto é "+p.estoque+".");return}const item={id:String(p.id),produto:p.produto,precoVenda:precoAtualProduto(p),estoque:Number(p.estoque||0),fotoUrl:p.fotoUrl||"",quantidade:n};if(old)Object.assign(old,item);else a.push(item);cartWrite(a);fecharProduto();abrirCarrinho()}
 function cartQty(id,d){const a=cartRead(),i=a.find(x=>String(x.id)===String(id));if(!i)return;const n=Number(i.quantidade)+d;if(n<=0)return cartRemove(id);if(n>Number(i.estoque))return alert("A quantidade disponível para este produto é "+i.estoque+".");i.quantidade=n;cartWrite(a)}
 function cartRemove(id){cartWrite(cartRead().filter(x=>String(x.id)!==String(id)))}
 function abrirCarrinho(){cartRender();document.getElementById("cartOverlay").classList.add("open");document.body.style.overflow="hidden"}
 function fecharCarrinho(){document.getElementById("cartOverlay").classList.remove("open");document.body.style.overflow=""}
-function finalizarCarrinhoWhatsApp(){const a=cartRead();if(!a.length)return alert("Seu carrinho está vazio.");let total=0;const linhas=a.map(i=>{const s=Number(i.precoVenda)*Number(i.quantidade);total+=s;return "• "+i.produto+" — "+i.quantidade+"x — "+moeda(s)});const msg="Olá! Quero fazer um pedido pelo site da Delírio Íntimo.\n\n"+linhas.join("\n")+"\n\n*Total: "+moeda(total)+"*\n\nGostaria de confirmar a disponibilidade e combinar a entrega.";window.open("https://wa.me/"+WHATSAPP+"?text="+encodeURIComponent(msg),"_blank")}
+function finalizarCarrinhoWhatsApp(){
+  const a=cartRead();if(!a.length)return alert("Seu carrinho está vazio.");
+  let total=0;
+  const linhas=a.map(function(i){
+    const p=(window.produtosVitrine||[]).find(function(x){return String(x.id)===String(i.id)});
+    const preco=p?precoAtualProduto(p):Number(i.precoVenda||0);
+    const sub=preco*Number(i.quantidade);total+=sub;
+    return "• "+i.produto+" — "+i.quantidade+"x — "+moeda(sub);
+  });
+  const msg="Olá! Quero fazer um pedido pelo site da Delírio Íntimo.\n\n"+linhas.join("\n")+"\n\n*Total: "+moeda(total)+"*\n\nGostaria de confirmar a disponibilidade e combinar a entrega.";
+  window.open("https://wa.me/"+WHATSAPP+"?text="+encodeURIComponent(msg),"_blank");
+}
 window.addEventListener("load",cartRender);
 </script>
 </body>

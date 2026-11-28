@@ -388,7 +388,12 @@ function normalizarNomePromo(nome){
 }
 function ofertaBlackFriday(produto){
   if(Date.now() >= BLACK_FRIDAY_FIM || !produto) return null;
-  return BLACK_FRIDAY[normalizarNomePromo(produto.produto)] || null;
+  const nome = normalizarNomePromo(produto.produto);
+  if(nome.includes("lavinia")) return BLACK_FRIDAY["conjunto lavinia"];
+  if(nome.includes("new trio natalia")) return BLACK_FRIDAY["conjunto new trio natalia"];
+  if(nome.includes("baby doll realeza")) return BLACK_FRIDAY["baby doll realeza"];
+  if(nome.includes("corselet juliana")) return BLACK_FRIDAY["corselet juliana"];
+  return null;
 }
 function precoAtualProduto(produto){
   const oferta = ofertaBlackFriday(produto);
